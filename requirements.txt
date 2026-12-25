@@ -1,0 +1,6 @@
+streamlit
+xarray
+netcdf4
+geopandas
+numpy
+plotly
