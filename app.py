@@ -123,13 +123,71 @@ if current_page == "Home":
 elif current_page == "About Me":
     st.title("👤 About Me")
     st.markdown("---")
+
     st.write(
         """
-        **Teweldeberihu (TeweBG)**
+        I am an **Assistant Professor, meteorologist, atmospheric scientist, and hydrologist** 
+        with academic and research experience in meteorology, climate variability, climate change, 
+        hydrology, and water resources. I currently work at the **Faculty of Meteorology and Hydrology, 
+        Institute of Water Technology, Arba Minch University, Ethiopia**.
 
-        Welcome to my Ethiopia SPEI Drought Monitoring Platform.
-        Here you can describe your background, research interests, affiliation,
-        and contact details (email, GitHub, Google Scholar, etc.).
+        My research focuses on understanding the physical mechanisms driving rainfall variability, 
+        extreme climate events, drought, and atmospheric and hydrological processes, particularly in 
+        Ethiopia and East Africa. I am also interested in developing climate information services, 
+        geospatial analysis tools, and data-driven decision-support platforms to strengthen drought 
+        monitoring, climate adaptation, and water resources management.
+
+        I have experience in university teaching, scientific research, climate data analysis, and 
+        the application of Python, remote sensing, GIS, statistical methods, and machine learning 
+        to meteorological and hydrological problems.
+        """
+    )
+
+    st.subheader("🎓 Educational Background")
+    st.markdown(
+        """
+        - **PhD in Meteorology – 2026**  
+          University of Chinese Academy of Sciences (UCAS), in association with the Institute of Atmospheric Physics (IAP), Chinese Academy of Sciences, China.  
+          *Dissertation:* Precipitation Variability at Interannual to Sub-Seasonal Scales in East Africa and Its Driving Factors.
+
+        - **MSc in Meteorology – 2019**  
+          Nanjing University of Information Science and Technology (NUIST), China.
+
+        - **BSc in Meteorology and Hydrology – 2012**  
+          Arba Minch University, Ethiopia.
+        """
+    )
+
+    st.subheader("🔬 Research Areas")
+    st.markdown(
+        """
+        - **Climate variability and climate change:** Long-term trends, seasonal variability, extreme climate events, and climate change impacts.
+        - **Drought monitoring and prediction:** Meteorological, agricultural, and hydrological drought assessment using SPI, SPEI, climate datasets, and geospatial techniques.
+        - **Atmospheric dynamics and climate drivers:** The influence of ENSO, the Indian Ocean Dipole (IOD), and the Madden–Julian Oscillation (MJO) on East African rainfall.
+        - **Hydrology and water resources:** Evapotranspiration, basin-scale water balance, atmospheric moisture transport, and climate impacts on water availability.
+        - **Evapotranspiration and agricultural meteorology:** Reference evapotranspiration, meteorological driver attribution, crop water requirements, and climate-sensitive agriculture.
+        - **Climate extremes and risk assessment:** Droughts, rainfall extremes, climate hazards, vulnerability, and adaptation strategies.
+        - **Climate data science and artificial intelligence:** Python-based climate analysis, machine learning, sensitivity analysis, and interpretable models such as SHAP.
+        - **Geospatial climate information systems:** Remote sensing, GIS, satellite and reanalysis datasets, interactive dashboards, and web-based drought monitoring and early-warning platforms.
+        """
+    )
+
+    st.subheader("🌍 Research Vision")
+    st.write(
+        """
+        My long-term research vision is to bridge the gap between atmospheric science, 
+        hydrology, and practical climate services by integrating physical and statistical 
+        approaches with explainable and interpretable machine learning (XML). I aim to 
+        develop scientifically robust, transparent, and accessible models that not only 
+        improve the prediction of climate and hydrological extremes but also reveal the 
+        underlying physical mechanisms and dominant environmental drivers.
+
+        Through the integration of satellite observations, reanalysis datasets, geospatial 
+        technologies, and explainable machine learning techniques such as SHAP, I seek to 
+        develop intelligent drought monitoring, early-warning, and decision-support platforms 
+        that support climate-resilient agriculture, sustainable water resources management, 
+        climate adaptation, and evidence-based decision-making in Ethiopia and the wider 
+        East African region.
         """
     )
 
