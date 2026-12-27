@@ -171,7 +171,7 @@ elif current_page == "About Me":
         - **Hydrology and water resources:** Evapotranspiration, basin-scale water balance, atmospheric moisture transport, and climate impacts on water availability.
         - **Evapotranspiration and agricultural meteorology:** Reference evapotranspiration, meteorological driver attribution, crop water requirements, and climate-sensitive agriculture.
         - **Climate extremes and risk assessment:** Droughts, rainfall extremes, climate hazards, vulnerability, and adaptation strategies.
-        - **Climate data science and artificial intelligence:** Python-based climate analysis, machine learning, sensitivity analysis, and interpretable models such as SHAP.
+        - **Climate data science and artificial intelligence:** Python-based climate analysis, machine learning, sensitivity analysis, and explainable models such as SHAP.
         - **Geospatial climate information systems:** Remote sensing, GIS, satellite and reanalysis datasets, interactive dashboards, and web-based drought monitoring and early-warning platforms.
         """
     )
