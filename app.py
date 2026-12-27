@@ -1,4 +1,5 @@
 from pathlib import Path
+from urllib.parse import quote
 
 import streamlit as st
 import xarray as xr
@@ -6,6 +7,52 @@ import geopandas as gpd
 import plotly.graph_objects as go
 
 st.set_page_config(page_title="Ethiopia Drought Monitoring", page_icon="🌍", layout="wide")
+
+
+# ---------------- Top horizontal navigation bar ----------------
+st.markdown("""
+<style>
+.navbar {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    background-color: #FDE8C8;
+    padding: 14px 20px;
+    border-radius: 8px;
+    margin-bottom: 24px;
+    flex-wrap: wrap;
+}
+.navbar a {
+    text-decoration: none;
+    font-weight: 700;
+    font-size: 18px;
+    color: #5E1266;
+    padding: 12px 26px;
+    border-radius: 10px;
+    transition: background-color 0.2s ease;
+}
+.navbar a:hover {
+    background-color: #F9D6A6;
+}
+.navbar a.active {
+    background-color: #FF8243;
+    color: #5E1266;
+}
+</style>
+""", unsafe_allow_html=True)
+
+PAGES = ["Home", "About Me", "Concept", "Monitor", "Data", "Prediction", "Pubs"]
+current_page = st.query_params.get("page", "Home")
+if current_page not in PAGES:
+    current_page = "Home"
+
+nav_links = "".join(
+    f'<a class="{"active" if p == current_page else ""}" '
+    f'href="?page={quote(p)}" target="_self">{p}</a>'
+    for p in PAGES
+)
+st.markdown(f'<div class="navbar">{nav_links}</div>', unsafe_allow_html=True)
 
 
 # ---------------- Data paths ----------------
@@ -41,95 +88,168 @@ def load_spei(timescale, year, month_number):
         return selected.isel(time=0).load()
 
 
-# ---------------- Title and sidebar ----------------
-st.title("🌍 Ethiopia Drought Monitoring Platform")
-st.subheader("Historical SPEI Monitoring and Geospatial Analytics")
-st.markdown("---")
+# ---------------- Page content ----------------
+if current_page == "Home":
+    st.title("🌍 Ethiopia Drought Monitoring Platform")
+    st.subheader("Historical SPEI Monitoring and Geospatial Analytics")
+    st.markdown("---")
 
-st.sidebar.title("Monitoring Options")
-timescale = st.sidebar.selectbox("Select SPEI Timescale", list(SPEI_FILES))
-year = st.sidebar.selectbox("Select Year", list(range(2025, 1900, -1)))
-month = st.sidebar.selectbox("Select Month", MONTHS)
-month_number = MONTHS.index(month) + 1
+    # ---------------- Dataset information ----------------
+    st.header("Historical Drought Monitoring")
+    col1, col2, col3, col4 = st.columns(4)
+    col1.metric("Start Year", "1901")
+    col2.metric("End Year", "2025")
+    col3.metric("Temporal Resolution", "Monthly")
+    col4.metric("Total Months", "1,500")
 
+    # ---------------- About ----------------
+    st.markdown("---")
+    st.header("About the Monitoring Platform")
+    st.write(
+        """
+        This platform provides an interactive environment for examining the
+        historical spatial and temporal characteristics of drought over Ethiopia
+        using the Standardized Precipitation Evapotranspiration Index (SPEI).
 
-# ---------------- Dataset information ----------------
-st.header("Historical Drought Monitoring")
-col1, col2, col3, col4 = st.columns(4)
-col1.metric("Start Year", "1901")
-col2.metric("End Year", "2025")
-col3.metric("Temporal Resolution", "Monthly")
-col4.metric("Total Months", "1,500")
+        Users can explore drought conditions across four accumulation timescales:
+        SPEI-3, SPEI-4, SPEI-6 and SPEI-12.
 
-st.subheader("Selected Monitoring Period")
-col1, col2 = st.columns(2)
-col1.metric("Selected SPEI Index", timescale)
-col2.metric("Selected Date", f"{month} {year}")
+        The platform provides historical drought monitoring and geospatial
+        visualization. It does not currently provide real-time monitoring or
+        drought forecasts.
+        """
+    )
 
+elif current_page == "About Me":
+    st.title("👤 About Me")
+    st.markdown("---")
+    st.write(
+        """
+        **Teweldeberihu (TeweBG)**
 
-# ---------------- Map ----------------
-st.markdown("---")
-st.header("Ethiopia SPEI Spatial Distribution")
-st.write(f"Historical drought conditions for **{month} {year}**, using **{timescale}**.")
+        Welcome to my Ethiopia SPEI Drought Monitoring Platform.
+        Here you can describe your background, research interests, affiliation,
+        and contact details (email, GitHub, Google Scholar, etc.).
+        """
+    )
 
-try:
-    selected = load_spei(timescale, year, month_number).transpose("lat", "lon")
-    regions = load_boundaries()
+elif current_page == "Concept":
+    st.title("📘 Concept")
+    st.markdown("---")
+    st.write(
+        """
+        The **Standardized Precipitation Evapotranspiration Index (SPEI)** is a
+        multiscalar drought index based on climatic data. It combines precipitation
+        and potential evapotranspiration (PET) to identify drought severity across
+        different accumulation timescales:
 
-    fig = go.Figure(go.Heatmap(
-        x=selected.lon.values,
-        y=selected.lat.values,
-        z=selected.values,
-        zmin=-3,
-        zmax=3,
-        colorscale="RdBu",          # red = dry, blue = wet
-        colorbar=dict(title="SPEI"),
-        hovertemplate=("Longitude: %{x:.2f}<br>Latitude: %{y:.2f}<br>"
-                       "SPEI: %{z:.2f}<extra></extra>"),
-    ))
+        - **SPEI-3**: 3-month drought conditions (short-term / seasonal)
+        - **SPEI-4**: 4-month drought conditions
+        - **SPEI-6**: 6-month drought conditions (agricultural / seasonal)
+        - **SPEI-12**: 12-month drought conditions (hydrological / annual)
 
-    # Regional boundaries
-    for geometry in regions.geometry:
-        if geometry is None or geometry.is_empty:
-            continue
-        for polygon in getattr(geometry, "geoms", [geometry]):
-            if polygon.geom_type != "Polygon":
+        Negative SPEI values indicate drier-than-normal conditions (red shades),
+        while positive values indicate wetter-than-normal conditions (blue shades).
+        """
+    )
+
+elif current_page == "Monitor":
+    st.title("🗺️ Ethiopia Drought Monitoring")
+    st.subheader("Historical SPEI Monitoring and Geospatial Analytics")
+    st.markdown("---")
+
+    # ---------------- Sidebar ----------------
+    st.sidebar.title("Monitoring Options")
+    timescale = st.sidebar.selectbox("Select SPEI Timescale", list(SPEI_FILES))
+    year = st.sidebar.selectbox("Select Year", list(range(2025, 1900, -1)))
+    month = st.sidebar.selectbox("Select Month", MONTHS)
+    month_number = MONTHS.index(month) + 1
+
+    # ---------------- Selected period ----------------
+    st.subheader("Selected Monitoring Period")
+    col1, col2 = st.columns(2)
+    col1.metric("Selected SPEI Index", timescale)
+    col2.metric("Selected Date", f"{month} {year}")
+
+    # ---------------- Map ----------------
+    st.markdown("---")
+    st.header("Ethiopia SPEI Spatial Distribution")
+    st.write(f"Historical drought conditions for **{month} {year}**, using **{timescale}**.")
+
+    try:
+        selected = load_spei(timescale, year, month_number).transpose("lat", "lon")
+        regions = load_boundaries()
+
+        fig = go.Figure(go.Heatmap(
+            x=selected.lon.values,
+            y=selected.lat.values,
+            z=selected.values,
+            zmin=-3,
+            zmax=3,
+            colorscale="RdBu",          # red = dry, blue = wet
+            colorbar=dict(title="SPEI"),
+            hovertemplate=("Longitude: %{x:.2f}<br>Latitude: %{y:.2f}<br>"
+                           "SPEI: %{z:.2f}<extra></extra>"),
+        ))
+
+        # Regional boundaries
+        for geometry in regions.geometry:
+            if geometry is None or geometry.is_empty:
                 continue
-            for ring in [polygon.exterior, *polygon.interiors]:
-                lon, lat = ring.xy
-                fig.add_trace(go.Scatter(
-                    x=list(lon), y=list(lat), mode="lines",
-                    line=dict(color="black", width=1),
-                    hoverinfo="skip", showlegend=False))
+            for polygon in getattr(geometry, "geoms", [geometry]):
+                if polygon.geom_type != "Polygon":
+                    continue
+                for ring in [polygon.exterior, *polygon.interiors]:
+                    lon, lat = ring.xy
+                    fig.add_trace(go.Scatter(
+                        x=list(lon), y=list(lat), mode="lines",
+                        line=dict(color="black", width=1),
+                        hoverinfo="skip", showlegend=False))
 
-    fig.update_layout(title=f"{timescale} – {month} {year}",
-                      xaxis_title="Longitude", yaxis_title="Latitude",
-                      height=650, margin=dict(l=20, r=20, t=60, b=20))
-    fig.update_yaxes(scaleanchor="x", scaleratio=1)
-    st.plotly_chart(fig, use_container_width=True)
+        fig.update_layout(title=f"{timescale} – {month} {year}",
+                          xaxis_title="Longitude", yaxis_title="Latitude",
+                          height=650, margin=dict(l=20, r=20, t=60, b=20))
+        fig.update_yaxes(scaleanchor="x", scaleratio=1)
+        st.plotly_chart(fig, use_container_width=True)
 
-except Exception as e:
-    st.error(f"Could not display the map: {e}")
+    except Exception as e:
+        st.error(f"Could not display the map: {e}")
+
+elif current_page == "Data":
+    st.title("📂 Data")
+    st.markdown("---")
+    st.write(
+        """
+        This platform uses monthly historical SPEI datasets (1901–2025) over Ethiopia
+        at four timescales: **SPEI-3, SPEI-4, SPEI-6, and SPEI-12**, along with
+        Ethiopian administrative boundary shapefiles.
+
+        Add download links or dataset descriptions here.
+        """
+    )
+
+elif current_page == "Prediction":
+    st.title("📈 Prediction")
+    st.markdown("---")
+    st.write(
+        """
+        Drought prediction and forecasting modules will appear here.
+        Currently, this platform provides historical monitoring only.
+        """
+    )
+
+elif current_page == "Pubs":
+    st.title("📚 Publications")
+    st.markdown("---")
+    st.write(
+        """
+        Related publications, reports, and references on SPEI-based drought
+        monitoring in Ethiopia will appear here.
+        """
+    )
 
 
-# ---------------- About and footer ----------------
-st.markdown("---")
-st.header("About the Monitoring Platform")
-st.write(
-    """
-    This platform provides an interactive environment for examining the
-    historical spatial and temporal characteristics of drought over Ethiopia
-    using the Standardized Precipitation Evapotranspiration Index (SPEI).
-
-    Users can explore drought conditions across four accumulation timescales:
-    SPEI-3, SPEI-4, SPEI-6 and SPEI-12.
-
-    The platform provides historical drought monitoring and geospatial
-    visualization. It does not currently provide real-time monitoring or
-    drought forecasts.
-    """
-)
-
+# ---------------- Footer ----------------
 st.markdown("---")
 st.caption("Ethiopia SPEI Drought Monitoring Platform | Data: CRU TS, "
            "monthly, 1901–2025 | Historical Monitoring and Geospatial Analytics")
