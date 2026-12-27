@@ -80,8 +80,8 @@ try:
         x=selected.lon.values,
         y=selected.lat.values,
         z=selected.values,
-        zmin=-2.5,
-        zmax=2.5,
+        zmin=-3,
+        zmax=3,
         colorscale="RdBu",          # red = dry, blue = wet
         colorbar=dict(title="SPEI"),
         hovertemplate=("Longitude: %{x:.2f}<br>Latitude: %{y:.2f}<br>"
