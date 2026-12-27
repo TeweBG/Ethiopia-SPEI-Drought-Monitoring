@@ -123,7 +123,14 @@ elif current_page == "About Me":
     st.subheader("Tewelde Berihu")
     st.markdown("---")
 
-    st.write(
+    col_img, col_bio = st.columns([1, 3])
+
+    with col_img:
+        # Simple root path + debug check
+        st.image("profile.jpg", width=220)
+
+    with col_bio:
+        st.write(
         """
         I am an **Assistant Professor, meteorologist, atmospheric scientist, and hydrologist**
         with academic and research experience in meteorology, climate variability, climate change,
