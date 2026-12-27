@@ -127,7 +127,7 @@ elif current_page == "About Me":
 
     with col_img:
         # Simple root path + debug check
-        st.image("profile.jpg", width=220)
+        st.image("profile.png", width=220)
 
     with col_bio:
         st.write(
