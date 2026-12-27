@@ -94,7 +94,6 @@ if current_page == "Home":
     st.subheader("Historical SPEI Monitoring and Geospatial Analytics")
     st.markdown("---")
 
-    # ---------------- Dataset information ----------------
     st.header("Historical Drought Monitoring")
     col1, col2, col3, col4 = st.columns(4)
     col1.metric("Start Year", "1901")
@@ -102,7 +101,6 @@ if current_page == "Home":
     col3.metric("Temporal Resolution", "Monthly")
     col4.metric("Total Months", "1,500")
 
-    # ---------------- About ----------------
     st.markdown("---")
     st.header("About the Monitoring Platform")
     st.write(
@@ -122,23 +120,24 @@ if current_page == "Home":
 
 elif current_page == "About Me":
     st.title("👤 About Me")
+    st.subheader("Tewelde Berihu")
     st.markdown("---")
 
     st.write(
         """
-        I am an **Assistant Professor, meteorologist, atmospheric scientist, and hydrologist** 
-        with academic and research experience in meteorology, climate variability, climate change, 
-        hydrology, and water resources. I currently work at the **Faculty of Meteorology and Hydrology, 
+        I am an **Assistant Professor, meteorologist, atmospheric scientist, and hydrologist**
+        with academic and research experience in meteorology, climate variability, climate change,
+        hydrology, and water resources. I currently work at the **Faculty of Meteorology and Hydrology,
         Institute of Water Technology, Arba Minch University, Ethiopia**.
 
-        My research focuses on understanding the physical mechanisms driving rainfall variability, 
-        extreme climate events, drought, and atmospheric and hydrological processes, particularly in 
-        Ethiopia and East Africa. I am also interested in developing climate information services, 
-        geospatial analysis tools, and data-driven decision-support platforms to strengthen drought 
+        My research focuses on understanding the physical mechanisms driving rainfall variability,
+        extreme climate events, drought, and atmospheric and hydrological processes, particularly in
+        Ethiopia and East Africa. I am also interested in developing climate information services,
+        geospatial analysis tools, and data-driven decision-support platforms to strengthen drought
         monitoring, climate adaptation, and water resources management.
 
-        I have experience in university teaching, scientific research, climate data analysis, and 
-        the application of Python, remote sensing, GIS, statistical methods, and machine learning 
+        I have experience in university teaching, scientific research, climate data analysis, and
+        the application of Python, remote sensing, GIS, statistical methods, and machine learning
         to meteorological and hydrological problems.
         """
     )
@@ -149,10 +148,8 @@ elif current_page == "About Me":
         - **PhD in Meteorology – 2026**  
           University of Chinese Academy of Sciences (UCAS), in association with the Institute of Atmospheric Physics (IAP), Chinese Academy of Sciences, China.  
           *Dissertation:* Precipitation Variability at Interannual to Sub-Seasonal Scales in East Africa and Its Driving Factors.
-
         - **MSc in Meteorology – 2019**  
           Nanjing University of Information Science and Technology (NUIST), China.
-
         - **BSc in Meteorology and Hydrology – 2012**  
           Arba Minch University, Ethiopia.
         """
@@ -175,18 +172,18 @@ elif current_page == "About Me":
     st.subheader("🌍 Research Vision")
     st.write(
         """
-        My long-term research vision is to bridge the gap between atmospheric science, 
-        hydrology, and practical climate services by integrating physical and statistical 
-        approaches with explainable and interpretable machine learning (XML). I aim to 
-        develop scientifically robust, transparent, and accessible models that not only 
-        improve the prediction of climate and hydrological extremes but also reveal the 
+        My long-term research vision is to bridge the gap between atmospheric science,
+        hydrology, and practical climate services by integrating physical and statistical
+        approaches with explainable and interpretable machine learning (XML). I aim to
+        develop scientifically robust, transparent, and accessible models that not only
+        improve the prediction of climate and hydrological extremes but also reveal the
         underlying physical mechanisms and dominant environmental drivers.
 
-        Through the integration of satellite observations, reanalysis datasets, geospatial 
-        technologies, and explainable machine learning techniques such as SHAP, I seek to 
-        develop intelligent drought monitoring, early-warning, and decision-support platforms 
-        that support climate-resilient agriculture, sustainable water resources management, 
-        climate adaptation, and evidence-based decision-making in Ethiopia and the wider 
+        Through the integration of satellite observations, reanalysis datasets, geospatial
+        technologies, and explainable machine learning techniques such as SHAP, I seek to
+        develop intelligent drought monitoring, early-warning, and decision-support platforms
+        that support climate-resilient agriculture, sustainable water resources management,
+        climate adaptation, and evidence-based decision-making in Ethiopia and the wider
         East African region.
         """
     )
@@ -216,20 +213,17 @@ elif current_page == "Monitor":
     st.subheader("Historical SPEI Monitoring and Geospatial Analytics")
     st.markdown("---")
 
-    # ---------------- Sidebar ----------------
     st.sidebar.title("Monitoring Options")
     timescale = st.sidebar.selectbox("Select SPEI Timescale", list(SPEI_FILES))
     year = st.sidebar.selectbox("Select Year", list(range(2025, 1900, -1)))
     month = st.sidebar.selectbox("Select Month", MONTHS)
     month_number = MONTHS.index(month) + 1
 
-    # ---------------- Selected period ----------------
     st.subheader("Selected Monitoring Period")
     col1, col2 = st.columns(2)
     col1.metric("Selected SPEI Index", timescale)
     col2.metric("Selected Date", f"{month} {year}")
 
-    # ---------------- Map ----------------
     st.markdown("---")
     st.header("Ethiopia SPEI Spatial Distribution")
     st.write(f"Historical drought conditions for **{month} {year}**, using **{timescale}**.")
@@ -244,13 +238,12 @@ elif current_page == "Monitor":
             z=selected.values,
             zmin=-3,
             zmax=3,
-            colorscale="RdBu",          # red = dry, blue = wet
+            colorscale="RdBu",
             colorbar=dict(title="SPEI"),
             hovertemplate=("Longitude: %{x:.2f}<br>Latitude: %{y:.2f}<br>"
                            "SPEI: %{z:.2f}<extra></extra>"),
         ))
 
-        # Regional boundaries
         for geometry in regions.geometry:
             if geometry is None or geometry.is_empty:
                 continue
@@ -281,8 +274,6 @@ elif current_page == "Data":
         This platform uses monthly historical SPEI datasets (1901–2025) over Ethiopia
         at four timescales: **SPEI-3, SPEI-4, SPEI-6, and SPEI-12**, along with
         Ethiopian administrative boundary shapefiles.
-
-        Add download links or dataset descriptions here.
         """
     )
 
