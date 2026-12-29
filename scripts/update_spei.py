@@ -1,93 +1,91 @@
 from pathlib import Path
+
 import numpy as np
 import xarray as xr
-
-from climate_indices import compute, indices
+import geopandas as gpd
+import shapely
+from scipy.stats import norm
 
 DATA_DIR = Path("data")
 CRU_DIR = DATA_DIR / "cru"
 SPEI_DIR = DATA_DIR / "SPEI"
+SHAPEFILE = DATA_DIR / "shapefiles" / "Ethiopian_admin.shp"
 SPEI_DIR.mkdir(parents=True, exist_ok=True)
 
-CALIBRATION_START = 1961
-CALIBRATION_END = 2020
+CALIBRATION_START, CALIBRATION_END = 1961, 2020
+NEW_LAT = np.linspace(3, 15, 241)    # 0.05 degree
+NEW_LON = np.linspace(33, 48, 301)
 
 
-def calculate_and_save_spei(scale: int):
-    pre_ds = xr.open_dataset(CRU_DIR / "pre_ethiopia.nc")
-    pet_ds = xr.open_dataset(CRU_DIR / "pet_ethiopia.nc")
+def fit_spei(x, cal):
+    """3-parameter log-logistic (L-moments), fitted on the calibration years."""
+    out = np.full(x.shape, np.nan)
+    s = np.sort(x[cal & np.isfinite(x)])
+    n = s.size
+    if n < 30:
+        return out
+    F = (np.arange(1, n + 1) - 0.35) / n
+    w0, w1, w2 = [np.mean((1 - F) ** r * s) for r in range(3)]
+    l2 = w0 - 2 * w1
+    if l2 <= 0:
+        return out
+    k = -(w0 - 6 * w1 + 6 * w2) / l2
+    if abs(k) < 1e-6:
+        k = 1e-6
+    a = l2 * np.sinc(k)
+    xi = w0 - a * (1 - 1 / np.sinc(k)) / k
+    ok = np.isfinite(x)
+    y = -np.log(np.maximum(1 - k * (x[ok] - xi) / a, 1e-12)) / k
+    out[ok] = norm.ppf(np.clip(1 / (1 + np.exp(-y)), 1e-6, 1 - 1e-6))
+    return out
 
-    pre = pre_ds["pre"].sortby("lat")
-    pet = pet_ds["pet"].sortby("lat")
+
+def calc_spei(D, scale):
+    acc = D.rolling(time=scale, min_periods=scale).sum().transpose("time", "lat", "lon")
+    values = acc.values
+    month = acc.time.dt.month.values
+    year = acc.time.dt.year.values
+    cal = (year >= CALIBRATION_START) & (year <= CALIBRATION_END)
+
+    result = np.full(values.shape, np.nan)
+    for m in range(1, 13):
+        t = month == m
+        for i in range(values.shape[1]):
+            for j in range(values.shape[2]):
+                result[t, i, j] = fit_spei(values[t, i, j], cal[t])
+    return acc.copy(data=result)
+
+
+def main():
+    pre = xr.open_dataset(CRU_DIR / "pre_ethiopia.nc")["pre"].sortby("lat").load()
+    pet = xr.open_dataset(CRU_DIR / "pet_ethiopia.nc")["pet"].sortby("lat").load()
     pre, pet = xr.align(pre, pet, join="inner")
+    D = pre - pet * pet.time.dt.days_in_month    # PET: mm/day to mm/month
 
-    # CRU PET is mm/day -> convert to mm/month
-    pet_monthly = pet * pre.time.dt.days_in_month
+    start, end = int(D.time.dt.year.min()), int(D.time.dt.year.max())
 
-    pre_arr = pre.transpose("time", "lat", "lon").values.astype(float)
-    pet_arr = pet_monthly.transpose("time", "lat", "lon").values.astype(float)
+    # Mask for Ethiopia on the 0.05 degree grid
+    shp = gpd.read_file(SHAPEFILE).to_crs("EPSG:4326")
+    country = shapely.union_all(shp.geometry.values)
+    lon2d, lat2d = np.meshgrid(NEW_LON, NEW_LAT)
+    mask = xr.DataArray(shapely.contains_xy(country, lon2d, lat2d),
+                        coords={"lat": NEW_LAT, "lon": NEW_LON}, dims=("lat", "lon"))
 
-    data_start_year = int(pre.time.dt.year.min())
-    end_year = int(pre.time.dt.year.max())
+    for scale in [3, 4, 6, 12]:
+        name = f"spei{scale}"
+        spei = calc_spei(D, scale)
+        if not np.isfinite(spei.values).any():
+            raise RuntimeError(f"No valid {name} values calculated")
 
-    spei_arr = np.full_like(pre_arr, np.nan, dtype=float)
-    nlat, nlon = pre_arr.shape[1], pre_arr.shape[2]
+        fine = spei.interp(lat=NEW_LAT, lon=NEW_LON, kwargs={"fill_value": None})
+        fine = fine.where(mask).rename(name)
 
-    valid_cells = 0
-    first_error = None
-
-    for i in range(nlat):
-        for j in range(nlon):
-            p_series = pre_arr[:, i, j]
-            pet_series = pet_arr[:, i, j]
-
-            # Skip ocean / missing cells
-            if np.isnan(p_series).any() or np.isnan(pet_series).any():
-                continue
-
-            try:
-                vals = indices.spei(
-                    precips_mm=p_series,
-                    pet_mm=pet_series,
-                    scale=scale,
-                    distribution=compute.Distribution.loglogistic,
-                    periodicity=compute.Periodicity.monthly,
-                    data_start_year=data_start_year,
-                    calibration_year_initial=CALIBRATION_START,
-                    calibration_year_final=CALIBRATION_END,
-                )
-                spei_arr[:, i, j] = vals
-                valid_cells += 1
-            except Exception as e:
-                if first_error is None:
-                    first_error = f"Cell ({i},{j}): {e}"
-
-    print(f"SPEI-{scale}: valid cells = {valid_cells} / {nlat * nlon}")
-    if first_error:
-        print(f"First error for SPEI-{scale}: {first_error}")
-
-    if valid_cells == 0:
-        raise RuntimeError(
-            f"No valid SPEI-{scale} cells calculated. First error: {first_error}"
-        )
-
-    out = xr.DataArray(
-        spei_arr,
-        coords={"time": pre.time, "lat": pre.lat, "lon": pre.lon},
-        dims=("time", "lat", "lon"),
-        name=f"spei{scale}",
-    )
-
-    out_path = SPEI_DIR / f"spei{scale}_Ethiopia_{data_start_year}_{end_year}.nc"
-    out.to_netcdf(
-        out_path,
-        encoding={f"spei{scale}": {"zlib": True, "complevel": 4}},
-    )
-    print(f"Saved: {out_path}")
-    pre_ds.close()
-    pet_ds.close()
+        path = SPEI_DIR / f"{name}_Ethiopia_{start}_{end}.nc"
+        fine.to_netcdf(path, encoding={name: {
+            "dtype": "int16", "scale_factor": 0.01, "_FillValue": -32768,
+            "zlib": True, "complevel": 5, "shuffle": True}})
+        print(f"Saved: {path}")
 
 
 if __name__ == "__main__":
-    for scale in [3, 4, 6, 12]:
-        calculate_and_save_spei(scale)
+    main()
