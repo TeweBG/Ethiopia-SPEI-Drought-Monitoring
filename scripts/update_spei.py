@@ -2,8 +2,7 @@ from pathlib import Path
 import numpy as np
 import xarray as xr
 
-from climate_indices import indices
-from climate_indices.vocabulary import Distribution, Periodicity
+from climate_indices import compute, indices
 
 DATA_DIR = Path("data")
 CRU_DIR = DATA_DIR / "cru"
@@ -22,7 +21,7 @@ def calculate_and_save_spei(scale: int):
     pet = pet_ds["pet"].sortby("lat")
     pre, pet = xr.align(pre, pet, join="inner")
 
-    # Convert CRU PET (mm/day) to mm/month
+    # CRU PET is mm/day -> convert to mm/month
     pet_monthly = pet * pre.time.dt.days_in_month
 
     pre_arr = pre.transpose("time", "lat", "lon").values.astype(float)
@@ -42,7 +41,7 @@ def calculate_and_save_spei(scale: int):
             p_series = pre_arr[:, i, j]
             pet_series = pet_arr[:, i, j]
 
-            # Skip ocean or missing cells
+            # Skip ocean / missing cells
             if np.isnan(p_series).any() or np.isnan(pet_series).any():
                 continue
 
@@ -51,11 +50,11 @@ def calculate_and_save_spei(scale: int):
                     precips_mm=p_series,
                     pet_mm=pet_series,
                     scale=scale,
-                    distribution=Distribution.loglogistic,
-                    periodicity=Periodicity.monthly,
+                    distribution=compute.Distribution.loglogistic,
+                    periodicity=compute.Periodicity.monthly,
                     data_start_year=data_start_year,
-                    calibration_start_year=CALIBRATION_START,
-                    calibration_end_year=CALIBRATION_END,
+                    calibration_year_initial=CALIBRATION_START,
+                    calibration_year_final=CALIBRATION_END,
                 )
                 spei_arr[:, i, j] = vals
                 valid_cells += 1
