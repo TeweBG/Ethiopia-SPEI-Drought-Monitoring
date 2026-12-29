@@ -2,6 +2,15 @@ name: Update CRU TS Data and SPEI
 
 on:
   workflow_dispatch:
+    inputs:
+      force_download:
+        description: 'Force re-download CRU TS from UEA'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
   schedule:
     - cron: '0 0 1 7 *'
 
@@ -26,7 +35,13 @@ jobs:
           pip install requests xarray netCDF4 scipy numpy pandas climate-indices
 
       - name: Download and crop CRU TS data
-        run: python scripts/download_cru.py
+        run: |
+          if [ -f data/cru/pre_ethiopia.nc ] && [ -f data/cru/pet_ethiopia.nc ] && [ "${{ github.event.inputs.force_download }}" != "true" ] && [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "Existing Ethiopia CRU files found in repo. Skipping download."
+          else
+            echo "Downloading fresh CRU TS data..."
+            python scripts/download_cru.py
+          fi
 
       - name: Calculate SPEI-3, 4, 6, 12
         run: python scripts/update_spei.py
