@@ -1,10 +1,13 @@
 from pathlib import Path
 from urllib.parse import quote
 
+import numpy as np
+import pandas as pd
 import streamlit as st
 import xarray as xr
 import geopandas as gpd
 import plotly.graph_objects as go
+from plotly.subplots import make_subplots
 
 st.set_page_config(page_title="Ethiopia Drought Monitoring", page_icon="🌍", layout="wide")
 
@@ -88,6 +91,30 @@ def load_spei(timescale, year, month_number):
         return selected.isel(time=0).load()
 
 
+@st.cache_data
+def load_national_spei_timeseries():
+    scales = [3, 4, 6, 12]
+    series = {}
+
+    for scale in scales:
+        files = sorted((DATA_DIR / "SPEI").glob(f"spei{scale}_Ethiopia_*.nc"))
+        if not files:
+            continue
+
+        with xr.open_dataset(files[-1]) as ds:
+            var = f"spei{scale}"
+            if var not in ds:
+                continue
+            da = ds[var]
+            weights = np.cos(np.deg2rad(da["lat"]))
+            mean_ts = da.weighted(weights).mean(dim=("lat", "lon"), skipna=True)
+            series[f"spei{scale}"] = mean_ts.to_pandas()
+
+    df = pd.DataFrame(series)
+    df.index.name = "time"
+    return df.reset_index()
+
+
 # ---------------- Page content ----------------
 if current_page == "Home":
     st.title("🌍 Ethiopia Drought Monitoring Platform")
@@ -126,28 +153,27 @@ elif current_page == "About Me":
     col_img, col_bio = st.columns([1, 3])
 
     with col_img:
-        # Simple root path + debug check
         st.image("profile.png", width=220)
 
     with col_bio:
         st.write(
-        """
-        I am an **Assistant Professor, meteorologist, atmospheric scientist, and hydrologist**
-        with academic and research experience in meteorology, climate variability, climate change,
-        hydrology, and water resources. I currently work at the **Faculty of Meteorology and Hydrology,
-        Institute of Water Technology, Arba Minch University, Ethiopia**.
+            """
+            I am an **Assistant Professor, meteorologist, atmospheric scientist, and hydrologist**
+            with academic and research experience in meteorology, climate variability, climate change,
+            hydrology, and water resources. I currently work at the **Faculty of Meteorology and Hydrology,
+            Institute of Water Technology, Arba Minch University, Ethiopia**.
 
-        My research focuses on understanding the physical mechanisms driving rainfall variability,
-        extreme climate events, drought, and atmospheric and hydrological processes, particularly in
-        Ethiopia and East Africa. I am also interested in developing climate information services,
-        geospatial analysis tools, and data-driven decision-support platforms to strengthen drought
-        monitoring, climate adaptation, and water resources management.
+            My research focuses on understanding the physical mechanisms driving rainfall variability,
+            extreme climate events, drought, and atmospheric and hydrological processes, particularly in
+            Ethiopia and East Africa. I am also interested in developing climate information services,
+            geospatial analysis tools, and data-driven decision-support platforms to strengthen drought
+            monitoring, climate adaptation, and water resources management.
 
-        I have experience in university teaching, scientific research, climate data analysis, and
-        the application of Python, remote sensing, GIS, statistical methods, and machine learning
-        to meteorological and hydrological problems.
-        """
-    )
+            I have experience in university teaching, scientific research, climate data analysis, and
+            the application of Python, remote sensing, GIS, statistical methods, and machine learning
+            to meteorological and hydrological problems.
+            """
+        )
 
     st.subheader("🎓 Educational Background")
     st.markdown(
@@ -272,6 +298,108 @@ elif current_page == "Monitor":
 
     except Exception as e:
         st.error(f"Could not display the map: {e}")
+
+    # ---------------- 4x1 SPEI Time Series ----------------
+    st.markdown("---")
+    st.header("Ethiopia Mean SPEI Time Series (SPEI-3, 4, 6, 12)")
+
+    try:
+        ts_df = load_national_spei_timeseries()
+        scales = ["spei3", "spei4", "spei6", "spei12"]
+
+        fig_ts = make_subplots(
+            rows=4, cols=1,
+            shared_xaxes=True,
+            vertical_spacing=0.06,
+            subplot_titles=("SPEI-3", "SPEI-4", "SPEI-6", "SPEI-12"),
+        )
+
+        for i, col in enumerate(scales, start=1):
+            if col not in ts_df.columns:
+                continue
+
+            x = ts_df["time"]
+            y = ts_df[col].values.astype(float)
+
+            y_pos = np.where(y >= 0, y, 0.0)
+            y_pos = np.where(np.isnan(y), np.nan, y_pos)
+
+            y_neg = np.where(y < 0, y, 0.0)
+            y_neg = np.where(np.isnan(y), np.nan, y_neg)
+
+            fig_ts.add_trace(
+                go.Scatter(
+                    x=x, y=y_pos, mode="lines",
+                    line=dict(color="#1f77b4", width=0.8),
+                    fill="tozeroy", fillcolor="#1f77b4",
+                    name=f"{col.upper()} (Wet)",
+                    hovertemplate="%{x|%Y-%m}<br>Wet SPEI: %{y:.2f}<extra></extra>",
+                ),
+                row=i, col=1,
+            )
+
+            fig_ts.add_trace(
+                go.Scatter(
+                    x=x, y=y_neg, mode="lines",
+                    line=dict(color="#d62728", width=0.8),
+                    fill="tozeroy", fillcolor="#d62728",
+                    name=f"{col.upper()} (Dry)",
+                    showlegend=False,
+                    hovertemplate="%{x|%Y-%m}<br>Dry SPEI: %{y:.2f}<extra></extra>",
+                ),
+                row=i, col=1,
+            )
+
+            fig_ts.add_hline(y=0, line_color="black", line_width=1, row=i, col=1)
+            fig_ts.add_hline(
+                y=-1.5, line_color="gray", line_dash="dash",
+                line_width=1, row=i, col=1,
+            )
+
+            fig_ts.update_yaxes(
+                range=[-2.5, 2.5],
+                tickvals=[-2, -1, 0, 1, 2],
+                title_text="SPEI",
+                showgrid=False,
+                showline=True,
+                linecolor="black",
+                linewidth=1,
+                mirror=True,
+                row=i, col=1,
+            )
+
+            fig_ts.update_xaxes(
+                showgrid=False,
+                showline=True,
+                linecolor="black",
+                linewidth=1,
+                mirror=True,
+                showspikes=True,
+                spikemode="across",
+                spikesnap="cursor",
+                spikecolor="black",
+                spikethickness=1,
+                row=i, col=1,
+            )
+
+        for ann in fig_ts.layout.annotations:
+            ann.update(x=0.01, xanchor="left", font=dict(size=13, color="black"))
+
+        fig_ts.update_xaxes(title_text="Year", row=4, col=1)
+        fig_ts.update_layout(
+            height=1000,
+            plot_bgcolor="white",
+            paper_bgcolor="white",
+            showlegend=False,
+            hovermode="x unified",
+            margin=dict(l=60, r=30, t=40, b=50),
+            font=dict(color="black"),
+        )
+
+        st.plotly_chart(fig_ts, use_container_width=True)
+
+    except Exception as e:
+        st.error(f"Could not display time series: {e}")
 
 elif current_page == "Data":
     st.title("📂 Data")
