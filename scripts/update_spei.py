@@ -3,8 +3,7 @@ import numpy as np
 import xarray as xr
 
 from climate_indices import indices
-from climate_indices.compute import Periodicity
-from climate_indices.indices import Distribution
+from climate_indices.vocabulary import Distribution, Periodicity
 
 DATA_DIR = Path("data")
 CRU_DIR = DATA_DIR / "cru"
@@ -52,7 +51,7 @@ def calculate_and_save_spei(scale: int):
                     precips_mm=p_series,
                     pet_mm=pet_series,
                     scale=scale,
-                    distribution=Distribution.log_logistic,
+                    distribution=Distribution.loglogistic,
                     periodicity=Periodicity.monthly,
                     data_start_year=data_start_year,
                     calibration_start_year=CALIBRATION_START,
