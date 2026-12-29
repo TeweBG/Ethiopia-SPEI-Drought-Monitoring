@@ -1,7 +1,10 @@
 from pathlib import Path
 import numpy as np
 import xarray as xr
-from climate_indices import spei, compute, indices
+
+from climate_indices import indices
+from climate_indices.compute import Periodicity
+from climate_indices.indices import Distribution
 
 DATA_DIR = Path("data")
 CRU_DIR = DATA_DIR / "cru"
@@ -10,10 +13,6 @@ SPEI_DIR.mkdir(parents=True, exist_ok=True)
 
 CALIBRATION_START = 1961
 CALIBRATION_END = 2020
-DATA_START = 1901
-
-Distribution = getattr(compute, "Distribution", None) or getattr(indices, "Distribution")
-Periodicity = getattr(compute, "Periodicity", None) or getattr(indices, "Periodicity")
 
 
 def calculate_and_save_spei(scale: int):
@@ -22,7 +21,6 @@ def calculate_and_save_spei(scale: int):
 
     pre = pre_ds["pre"].sortby("lat")
     pet = pet_ds["pet"].sortby("lat")
-
     pre, pet = xr.align(pre, pet, join="inner")
 
     # Convert CRU PET (mm/day) to mm/month
@@ -31,8 +29,12 @@ def calculate_and_save_spei(scale: int):
     pre_arr = pre.transpose("time", "lat", "lon").values.astype(float)
     pet_arr = pet_monthly.transpose("time", "lat", "lon").values.astype(float)
 
+    data_start_year = int(pre.time.dt.year.min())
+    end_year = int(pre.time.dt.year.max())
+
     spei_arr = np.full_like(pre_arr, np.nan, dtype=float)
     nlat, nlon = pre_arr.shape[1], pre_arr.shape[2]
+
     valid_cells = 0
     first_error = None
 
@@ -41,29 +43,22 @@ def calculate_and_save_spei(scale: int):
             p_series = pre_arr[:, i, j]
             pet_series = pet_arr[:, i, j]
 
-            valid_mask = (~np.isnan(p_series)) & (~np.isnan(pet_series))
-            if valid_mask.sum() < 120:
-                continue
-
-            last_valid = np.where(valid_mask)[0][-1] + 1
-            p_valid = p_series[:last_valid]
-            pet_valid = pet_series[:last_valid]
-
-            if np.isnan(p_valid).any() or np.isnan(pet_valid).any():
+            # Skip ocean or missing cells
+            if np.isnan(p_series).any() or np.isnan(pet_series).any():
                 continue
 
             try:
-                vals = spei.spei(
-                    precips_mm=p_valid,
-                    pet_mm=pet_valid,
+                vals = indices.spei(
+                    precips_mm=p_series,
+                    pet_mm=pet_series,
                     scale=scale,
                     distribution=Distribution.log_logistic,
                     periodicity=Periodicity.monthly,
+                    data_start_year=data_start_year,
                     calibration_start_year=CALIBRATION_START,
                     calibration_end_year=CALIBRATION_END,
-                    data_start_year=DATA_START,
                 )
-                spei_arr[:last_valid, i, j] = vals
+                spei_arr[:, i, j] = vals
                 valid_cells += 1
             except Exception as e:
                 if first_error is None:
@@ -78,7 +73,6 @@ def calculate_and_save_spei(scale: int):
             f"No valid SPEI-{scale} cells calculated. First error: {first_error}"
         )
 
-    end_year = int(pre.time.dt.year.max())
     out = xr.DataArray(
         spei_arr,
         coords={"time": pre.time, "lat": pre.lat, "lon": pre.lon},
@@ -86,7 +80,7 @@ def calculate_and_save_spei(scale: int):
         name=f"spei{scale}",
     )
 
-    out_path = SPEI_DIR / f"spei{scale}_Ethiopia_1901_{end_year}.nc"
+    out_path = SPEI_DIR / f"spei{scale}_Ethiopia_{data_start_year}_{end_year}.nc"
     out.to_netcdf(
         out_path,
         encoding={f"spei{scale}": {"zlib": True, "complevel": 4}},
