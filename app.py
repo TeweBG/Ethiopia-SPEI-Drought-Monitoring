@@ -91,28 +91,9 @@ def load_spei(timescale, year, month_number):
         return selected.isel(time=0).load()
 
 
-@st.cache_data
+@st.cache_data(ttl=3600)
 def load_national_spei_timeseries():
-    scales = [3, 4, 6, 12]
-    series = {}
-
-    for scale in scales:
-        files = sorted((DATA_DIR / "SPEI").glob(f"spei{scale}_Ethiopia_*.nc"))
-        if not files:
-            continue
-
-        with xr.open_dataset(files[-1]) as ds:
-            var = f"spei{scale}"
-            if var not in ds:
-                continue
-            da = ds[var]
-            weights = np.cos(np.deg2rad(da["lat"]))
-            mean_ts = da.weighted(weights).mean(dim=("lat", "lon"), skipna=True)
-            series[f"spei{scale}"] = mean_ts.to_pandas()
-
-    df = pd.DataFrame(series)
-    df.index.name = "time"
-    return df.reset_index()
+    return pd.read_csv(DATA_DIR / "spei_national_mean.csv", parse_dates=["time"])
 
 
 # ---------------- Page content ----------------

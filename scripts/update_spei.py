@@ -1,6 +1,7 @@
 from pathlib import Path
 
 import numpy as np
+import pandas as pd
 import xarray as xr
 import geopandas as gpd
 import shapely
@@ -71,6 +72,7 @@ def main():
     mask = xr.DataArray(shapely.contains_xy(country, lon2d, lat2d),
                         coords={"lat": NEW_LAT, "lon": NEW_LON}, dims=("lat", "lon"))
 
+    national = {}
     for scale in [3, 4, 6, 12]:
         name = f"spei{scale}"
         spei = calc_spei(D, scale)
@@ -80,11 +82,16 @@ def main():
         fine = spei.interp(lat=NEW_LAT, lon=NEW_LON, kwargs={"fill_value": None})
         fine = fine.where(mask).rename(name)
 
+        weights = np.cos(np.deg2rad(fine.lat))
+        national[name] = fine.weighted(weights).mean(("lat", "lon")).to_pandas()
+
         path = SPEI_DIR / f"{name}_Ethiopia_{start}_{end}.nc"
         fine.to_netcdf(path, encoding={name: {
             "dtype": "int16", "scale_factor": 0.01, "_FillValue": -32768,
             "zlib": True, "complevel": 5, "shuffle": True}})
         print(f"Saved: {path}")
+
+    pd.DataFrame(national).to_csv(DATA_DIR / "spei_national_mean.csv", index_label="time")
 
 
 if __name__ == "__main__":
